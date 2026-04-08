@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<h2><i class="fas fa-history"></i> Historique des examens</h2>
+<div class="card">
+    <div class="card-body">
+        <table class="table table-striped" id="historyTable">
+            <thead><tr><th>Patient</th><th>Date</th><th>Prédiction IA</th><th>Confiance</th><th>Statut</th><th>Classe validée</th><th>Actions</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+<!-- Modal détails -->
+<div class="modal fade" id="detailModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">Détails examen</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body" id="modalBody"></div></div></div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+function loadHistory() {
+    $.get('/api/history', function(data) {
+        let tbody = $('#historyTable tbody');
+        tbody.empty();
+        data.forEach(ex => {
+            let conf = ex.confidence ? (ex.confidence*100).toFixed(1)+'%' : '-';
+            let statutBadge = ex.statut === 'valide' ? '<span class="badge bg-success">Validé</span>' : (ex.statut === 'rejete' ? '<span class="badge bg-danger">Corrigé</span>' : '<span class="badge bg-warning">En attente</span>');
+            tbody.append(`<tr>
+                <td>${ex.nom} ${ex.prenom}</td>
+                <td>${new Date(ex.date_examen).toLocaleDateString()}</td>
+                <td>${ex.classe_predite || '-'}</td>
+                <td>${conf}</td>
+                <td>${statutBadge}</td>
+                <td>${ex.classe_validee || '-'}</td>
+                <td><button class="btn btn-sm btn-info" onclick="showDetails(${ex.id})">Détails</button></td>
+            </tr>`);
+        });
+    });
+}
+function showDetails(id) {
+    $.get('/api/examen_details/'+id, function(data) {
+        let html = `<p><strong>Image :</strong> <img src="/${data.examen.image_path}" style="max-width:100%"></p>
+                    <p><strong>Prédiction :</strong> ${data.examen.classe_predite} (confiance ${(data.examen.confidence*100).toFixed(1)}%)</p>
+                    <p><strong>Validation :</strong> ${data.examen.statut} - Classe finale : ${data.examen.classe_validee || data.examen.classe_predite}</p>
+                    <p><strong>Notes cliniques :</strong></p><ul>`;
+        data.notes.forEach(n => html += `<li>${n.date_note} : ${n.note_texte}</li>`);
+        html += `</ul><p><strong>Annotations :</strong> ${data.annotations.length} région(s) annotée(s)</p>`;
+        $('#modalBody').html(html);
+        new bootstrap.Modal($('#detailModal')).show();
+    });
+}
+$(document).ready(loadHistory);
+</script>

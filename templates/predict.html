@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<h2><i class="fas fa-microscope"></i> Résultat de prédiction</h2>
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">Image analysée</div>
+            <div class="card-body text-center"><img id="analysisImage" src="#" style="max-width:100%"></div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">Prédiction IA</div>
+            <div class="card-body">
+                <div id="loading">Chargement...</div>
+                <div id="result" style="display:none">
+                    <h3>Classe : <span id="predClass" class="badge bg-primary"></span></h3>
+                    <p>Confiance : <span id="confidence"></span>%</p>
+                    <h5>Probabilités détaillées</h5>
+                    <div id="probaBars"></div>
+                    <button class="btn btn-success mt-3" onclick="window.location.href='/validate?examen_id='+examenId">Aller à la validation</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let examenId = new URLSearchParams(window.location.search).get('examen_id');
+if(!examenId) examenId = localStorage.getItem('current_examen_id');
+if(!examenId) alert('Aucun examen sélectionné');
+else {
+    // Récupérer l'image
+    $.get('/api/examen_details/'+examenId, function(details) {
+        $('#analysisImage').attr('src', '/'+details.examen.image_path);
+    });
+    // Lancer la prédiction
+    $.get('/api/predict/'+examenId, function(data) {
+        $('#loading').hide();
+        $('#result').show();
+        $('#predClass').text(data.predicted_class);
+        let conf = (data.confidence*100).toFixed(1);
+        $('#confidence').text(conf);
+        let probas = data.probabilities;
+        let html = '';
+        for(let cls in probas) {
+            let pct = (probas[cls]*100).toFixed(1);
+            html += `<div>${cls} : ${pct}%<div class="progress"><div class="progress-bar" style="width:${pct}%"></div></div></div>`;
+        }
+        $('#probaBars').html(html);
+        localStorage.setItem('current_examen_id', examenId);
+    });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block content %}
+<h2><i class="fas fa-stethoscope"></i> Validation médicale</h2>
+<div class="row">
+    <div class="col-md-5">
+        <div class="card"><div class="card-header">Image</div><div class="card-body"><img id="valImage" src="#" style="max-width:100%"></div></div>
+        <div class="card mt-3"><div class="card-header">Zone d'annotation</div><div class="card-body"><canvas id="annotationCanvas" width="400" height="400" style="border:1px solid #ccc"></canvas><br><button class="btn btn-sm btn-secondary mt-2" id="saveAnnotation">Sauvegarder annotation</button></div></div>
+    </div>
+    <div class="col-md-7">
+        <div class="card">
+            <div class="card-header">Décision clinique</div>
+            <div class="card-body">
+                <p><strong>Prédiction IA :</strong> <span id="predictedLabel"></span> (confiance <span id="confValue"></span>%)</p>
+                <div class="mb-3"><label>Valider la prédiction ?</label>
+                    <select id="validationSelect" class="form-select">
+                        <option value="valide">Oui, valider telle quelle</option>
+                        <option value="rejete">Non, corriger la classe</option>
+                    </select>
+                </div>
+                <div id="correctionDiv" style="display:none">
+                    <label>Choisir la bonne classe :</label>
+                    <select id="correctClass" class="form-select">
+                        <option>adenocarcinoma</option><option>large.cell.carcinoma</option><option>normal</option><option>squamous.cell.carcinoma</option>
+                    </select>
+                </div>
+                <div class="mb-3"><label>Note clinique (examen physique, symptômes, etc.)</label><textarea id="clinicalNote" rows="4" class="form-control" placeholder="Décrivez les signes cliniques..."></textarea></div>
+                <button id="submitValidation" class="btn btn-primary">Enregistrer la validation</button>
+                <div id="valResult"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let examenId = new URLSearchParams(window.location.search).get('examen_id') || localStorage.getItem('current_examen_id');
+if(!examenId) alert('Aucun examen');
+let imageObj = new Image();
+let canvas = document.getElementById('annotationCanvas');
+let ctx = canvas.getContext('2d');
+let drawing = false;
+let startX, startY, rect = {};
+
+$.get('/api/examen_details/'+examenId, function(data) {
+    let examen = data.examen;
+    $('#predictedLabel').text(examen.classe_predite);
+    let conf = (examen.confidence*100).toFixed(1);
+    $('#confValue').text(conf);
+    let imgPath = '/'+examen.image_path;
+    $('#valImage').attr('src', imgPath);
+    imageObj.src = imgPath;
+    imageObj.onload = function() {
+        canvas.width = imageObj.width;
+        canvas.height = imageObj.height;
+        ctx.drawImage(imageObj, 0, 0);
+    };
+});
+
+$('#validationSelect').change(function() {
+    if($(this).val() === 'rejete') $('#correctionDiv').show();
+    else $('#correctionDiv').hide();
+});
+
+// Annotation
+canvas.addEventListener('mousedown', (e) => {
+    drawing = true;
+    startX = e.offsetX; startY = e.offsetY;
+});
+canvas.addEventListener('mousemove', (e) => {
+    if(!drawing) return;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(imageObj,0,0);
+    let w = e.offsetX - startX, h = e.offsetY - startY;
+    ctx.strokeStyle = 'red';
+    ctx.strokeRect(startX, startY, w, h);
+    rect = {x: startX, y: startY, width: w, height: h};
+});
+canvas.addEventListener('mouseup', () => { drawing = false; });
+$('#saveAnnotation').click(() => {
+    let classe = prompt("Classe annotée (adenocarcinoma/large.cell.carcinoma/normal/squamous.cell.carcinoma) :");
+    if(classe && rect.width) {
+        $.post('/api/annotate', {
+            examen_id: examenId,
+            x: rect.x, y: rect.y, width: rect.width, height: rect.height,
+            classe: classe
+        }, function() { alert('Annotation sauvegardée'); });
+    }
+});
+
+$('#submitValidation').click(() => {
+    let statut = $('#validationSelect').val();
+    let classe_validee = null;
+    if(statut === 'rejete') classe_validee = $('#correctClass').val();
+    let note = $('#clinicalNote').val();
+    $.post('/api/validate', {
+        examen_id: examenId,
+        statut: statut,
+        classe_validee: classe_validee,
+        note_clinique: note
+    }, function(res) {
+        $('#valResult').html('<div class="alert alert-success">Validation enregistrée</div>');
+        setTimeout(() => { window.location.href = '/history'; }, 1500);
+    });
+});
+</script>
+{% endblock %}

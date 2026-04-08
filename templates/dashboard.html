@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 class="mb-4"><i class="fas fa-tachometer-alt"></i> Tableau de bord</h2>
+<div class="row">
+    <div class="col-md-3">
+        <div class="card text-white bg-info mb-3">
+            <div class="card-body">
+                <h5 class="card-title">Total examens</h5>
+                <p class="card-text display-4" id="totalExamens">-</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success mb-3">
+            <div class="card-body">
+                <h5 class="card-title">Validés</h5>
+                <p class="card-text display-4" id="valides">-</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-warning mb-3">
+            <div class="card-body">
+                <h5 class="card-title">En attente</h5>
+                <p class="card-text display-4" id="enAttente">-</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-danger mb-3">
+            <div class="card-body">
+                <h5 class="card-title">Alertes (confiance < 70%)</h5>
+                <p class="card-text display-4" id="alertes">-</p>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">Répartition des prédictions (30 derniers jours)</div>
+            <div class="card-body"><canvas id="classChart" width="400" height="300"></canvas></div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">Derniers examens</div>
+            <div class="card-body">
+                <table class="table table-sm" id="lastExamsTable">
+                    <thead><tr><th>Patient</th><th>Date</th><th>Prédiction</th><th>Confiance</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    $.get('/api/history', function(data) {
+        let total = data.length;
+        let valides = data.filter(e => e.statut === 'valide').length;
+        let enAttente = data.filter(e => e.statut === 'en_attente').length;
+        let alertes = data.filter(e => e.confidence < 0.7).length;
+        $('#totalExamens').text(total);
+        $('#valides').text(valides);
+        $('#enAttente').text(enAttente);
+        $('#alertes').text(alertes);
+        
+        // Derniers 5
+        let last5 = data.slice(0,5);
+        let tbody = $('#lastExamsTable tbody');
+        tbody.empty();
+        last5.forEach(ex => {
+            tbody.append(`<tr><td>${ex.nom} ${ex.prenom}</td><td>${new Date(ex.date_examen).toLocaleDateString()}</td><td>${ex.classe_predite || '?'}</td><td>${ex.confidence ? (ex.confidence*100).toFixed(1)+'%' : '-'}</td></tr>`);
+        });
+        
+        // Répartition par classe (derniers 30 jours)
+        let now = new Date();
+        let monthAgo = new Date(now.setMonth(now.getMonth()-1));
+        let recent = data.filter(e => new Date(e.date_examen) > monthAgo);
+        let counts = {'adenocarcinoma':0, 'large.cell.carcinoma':0, 'normal':0, 'squamous.cell.carcinoma':0};
+        recent.forEach(e => { if(e.classe_predite) counts[e.classe_predite]++; });
+        new Chart($('#classChart'), {
+            type: 'pie',
+            data: { labels: Object.keys(counts), datasets: [{ data: Object.values(counts), backgroundColor: ['#ff6384','#36a2eb','#ffce56','#4bc0c0'] }] }
+        });
+    });
+});
+</script>
+{% endblock %}

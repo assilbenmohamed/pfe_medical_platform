@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<h2><i class="fas fa-upload"></i> Nouvel examen</h2>
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">Informations patient</div>
+            <div class="card-body">
+                <form id="uploadForm">
+                    <div class="mb-3"><label>Nom</label><input type="text" id="nom" class="form-control" required></div>
+                    <div class="mb-3"><label>Prénom</label><input type="text" id="prenom" class="form-control" required></div>
+                    <div class="mb-3"><label>Date naissance</label><input type="date" id="date_naissance" class="form-control"></div>
+                    <div class="mb-3"><label>Sexe</label><select id="sexe" class="form-select"><option>M</option><option>F</option></select></div>
+                    <div class="mb-3"><label>Image (radio/scanner)</label><input type="file" id="imageFile" class="form-control" accept="image/*" required></div>
+                    <button type="submit" class="btn btn-primary">Téléverser</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">Prévisualisation</div>
+            <div class="card-body text-center">
+                <img id="preview" src="#" alt="Aperçu" style="max-width:100%; display:none;">
+                <div id="uploadResult"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+$('#uploadForm').submit(function(e) {
+    e.preventDefault();
+    let formData = new FormData();
+    formData.append('image', $('#imageFile')[0].files[0]);
+    formData.append('nom', $('#nom').val());
+    formData.append('prenom', $('#prenom').val());
+    formData.append('date_naissance', $('#date_naissance').val());
+    formData.append('sexe', $('#sexe').val());
+    $.ajax({
+        url: '/api/upload_image',
+        type: 'POST',
+        data: formData,
+        processData: false,
+        contentType: false,
+        success: function(res) {
+            $('#preview').attr('src', res.image_url).show();
+            $('#uploadResult').html(`<div class="alert alert-success mt-3">Examen créé (ID ${res.examen_id}). <a href="/predict?examen_id=${res.examen_id}">Lancer la prédiction</a></div>`);
+            // Stocker examen_id pour la prédiction
+            localStorage.setItem('current_examen_id', res.examen_id);
+        },
+        error: function() { alert('Erreur upload'); }
+    });
+});
+$('#imageFile').change(function(e) {
+    let reader = new FileReader();
+    reader.onload = function(ev) { $('#preview').attr('src', ev.target.result).show(); };
+    reader.readAsDataURL(e.target.files[0]);
+});
+</script>
+{% endblock %}
