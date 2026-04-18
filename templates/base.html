@@ -18,12 +18,41 @@
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
                 <span class="navbar-toggler-icon"></span>
             </button>
+            <div class="navbar-nav ms-auto">
+    {% if session.user_id %}
+    <li class="nav-item dropdown">
+        <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="fas fa-user-md"></i> Dr. {{ session.full_name }}
+        </a>
+        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
+            <li><a class="dropdown-item" href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Déconnexion</a></li>
+        </ul>
+    </li>
+    {% else %}
+    <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('login') }}"><i class="fas fa-sign-in-alt"></i> Connexion</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('register') }}"><i class="fas fa-user-plus"></i> Inscription</a>
+    </li>
+    {% endif %}
+</div>
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item"><a class="nav-link" href="/dashboard"><i class="fas fa-tachometer-alt"></i> Tableau de bord</a></li>
                     <li class="nav-item"><a class="nav-link" href="/upload"><i class="fas fa-upload"></i> Nouvel examen</a></li>
                     <li class="nav-item"><a class="nav-link" href="/validate"><i class="fas fa-check-circle"></i> Validation</a></li>
                     <li class="nav-item"><a class="nav-link" href="/history"><i class="fas fa-history"></i> Historique</a></li>
+                    {% if session.username %}
+    <li class="nav-item dropdown">
+        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+            <i class="fas fa-user-circle"></i> Dr. {{ session.full_name }}
+        </a>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Déconnexion</a></li>
+        </ul>
+    </li>
+{% endif %}
                 </ul>
                 <span class="navbar-text text-white">Dr. {{ session.get('doctor_name', 'Médecin') }}</span>
             </div>
